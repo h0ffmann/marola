@@ -24,3 +24,5 @@ updates:
     # would leave behind, and deps-merge auto-merges a green PR.
     ignore:
       - dependency-name: "marola-dev/marola-devkit*"
+  # marola-tools (tools/) is Scala 3 with its versions in tools/project.scala; dependabot cannot read
+  # scala-cli directives, so they are bumped by hand (`scala-cli dependency-update tools`).

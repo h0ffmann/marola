@@ -17,7 +17,7 @@ Non-negotiable in every marola repo; a repo may make these stricter, never loose
 
 ## What this umbrella is
 
-**marola** is the ocean intelligence layer for a stretch of coast: real nearby beaches
+**marola** is the water super app for a stretch of coast: real nearby beaches
 (OpenStreetMap), live sea and weather (Open-Meteo), official bathing-water quality, a 0–100
 swimability score with a deterministic safety veto, and an LLM summary reviewed by a second pass,
 all runnable locally with a free Ollama model. GCP (MIP-0057) is the opt-in cloud path.
@@ -26,25 +26,30 @@ This repo, `marola-dev/marola`, is the **umbrella** (MIP-0070): the team layer, 
 repo as a git submodule. It holds this file, the ways of working (`docs/3-Ways-of-working/`),
 research and plans (`docs/4-Research-and-plans/`), the MIPs and their `.tasks.md`, the phase list
 (`docs/PHASES.md`), MIP and cross-repo parent issues, the aggregated docs site at
-<https://docs.marola.dev/>, and the submodule pointers. **It holds no code**: no build, no app
-gates. [PHILOSOPHY](docs/3-Ways-of-working/PHILOSOPHY.md) holds the reasons behind the rules
-here, and [CONTRIBUTING](docs/3-Ways-of-working/CONTRIBUTING.md) is the guide for every repo.
+<https://docs.marola.dev/>, and the submodule pointers. **It holds no product code**: no app and no
+app gates; its only code is its own tooling, `tools/` (marola-tools, in Scala 3: see
+[Scala 3 tooling](#scala-3-tooling-hard-rule)). [PHILOSOPHY](docs/3-Ways-of-working/PHILOSOPHY.md) holds the
+reasons behind the rules here, and [CONTRIBUTING](docs/3-Ways-of-working/CONTRIBUTING.md) is the guide for every repo.
 
 ## The repos
 
 Each repo has its own `AGENTS.md`, `docs/`, gates and issues. Read that repo's `AGENTS.md` before
 changing anything in it; it says what it overrides. What each repo owns, publishes and pins is in
 [`docs/2-Building-marola/REPOS.md`](docs/2-Building-marola/REPOS.md), the routing table's only copy
-(`scripts/agents_repos_check.sh` fails if this file restates it). No repo reads another repo's
+(`scripts/marola-tools agents-repos-check` fails if this file restates it). No repo reads another repo's
 tree, in CI or in tests, and no consumer builds its producer from source: a consumer moves to a new
 producer version by bumping its pin in a PR.
 
-To find something outside the tree you are in, pick the cheapest source first (the devkit plugin's
-`routing` skill): what produces, consumes, pins or triggers an artifact, a dispatch or a workflow
-is in REPOS.md's [generated wiring block](docs/2-Building-marola/REPOS.md#artifacts-pins-and-dispatches)
+To find something outside the tree you are in, pick the cheapest source first (the `routing`
+skill in `.claude/skills/`). `route` below is `python3 .claude/skills/routing/scripts/route.py`: it
+needs no Nix and reads the code graph and wiring CI publishes from `main` on the `routing-bundle`
+branch (MIP-0084). What produces, consumes, pins or triggers an artifact, a dispatch or a workflow
+is `route wiring <term>`, or REPOS.md's
+[generated wiring block](docs/2-Building-marola/REPOS.md#artifacts-pins-and-dispatches)
 (`just wiring`); where a symbol lives, when the keyword or the repo is unfamiliar, is
-`just graph query "<question>"` (MIP-0076), whose `just graph build` writes under `~/.cache`,
-never into the checkout or a commit; a known keyword is `git grep --recurse-submodules`.
+`route query "<identifiers>"`, or `just graph query` inside `nix develop` (MIP-0076), whose
+`just graph build` writes under `~/.cache`, never into the checkout or a commit; a known keyword is
+`git grep --recurse-submodules`.
 
 ## Where a change belongs
 
@@ -75,9 +80,11 @@ which checkout each recipe needs.
   `submodule-updated` or `submodule-docs-updated` dispatch). Never commit a pointer change by hand,
   and never commit inside a submodule from the umbrella's own branch.
   `pointer-sync-merge.yml` merges that PR itself once it is green and changes only gitlinks and
-  REPOS.md's wiring table (#739); anything else waits for a person.
+  REPOS.md's wiring table (#739); anything else waits for a person. Automation pushes and opens
+  PRs as `marola-pr-bot`, and only `marola-merge-bot` merges without a person (MIP-0086); neither
+  is a PAT.
 - **A pointer move never makes a release or a Zenodo version** (hard rule, MIP-0079). A release
-  needs a change outside the gitlinks since the previous `v*` tag; `scripts/release.sh --guard`
+  needs a change outside the gitlinks since the previous `v*` tag; `marola-tools release --guard`
   enforces it in `just release` and again in `release.yml`.
 - `docs.yml` builds the docs from each submodule's latest `main` regardless of the pointers;
   `ci.yml`'s `docs-build` builds a PR on its pinned commits.
@@ -87,7 +94,7 @@ which checkout each recipe needs.
 
 ```bash
 git clone --recurse-submodules https://github.com/marola-dev/marola
-nix develop      # just, python3, ruff, gh, hadolint, actionlint (flake.nix); Docker is the host's
+nix develop      # just, scala-cli, a JDK 25, gh, hadolint, actionlint (flake.nix); Docker is the host's
 just             # list the recipes
 just quality     # this repo's gates
 just docs        # the aggregated docs (docs/ + every submodule's) into mkdocs/generated-docs
@@ -95,14 +102,15 @@ just docs-serve  # preview on http://localhost:8001/
 ```
 
 Run the gates of the repo you changed before calling a change done: here `just quality`
-(`quality-other`: ruff, actionlint, hadolint, `docs-lint` and the `scripts/*` self-tests, the
+(`quality-other`: scalafmt and the munit suite of `tools/`, actionlint, hadolint, `docs-lint`,
+the reading-time, figure and redirect checks, the
 gates `ci.yml` runs, at the versions `flake.lock` pins; a missing tool fails rather than skips, so
 use `nix develop`); in a submodule, its own `AGENTS.md` names them. The pre-push hook runs
 `just prepush`; `git push --no-verify` bypasses it, CI does not.
 
 **Writing a doc is a deploy.** mkdocs builds the sidebar from the file tree (the `1-`…`6-`
 prefixes order it), and the build is `--strict`: a link that does not resolve inside the
-aggregated tree fails it. `scripts/prepare-docs.sh` puts this repo at the root, with `README.md` as
+aggregated tree fails it. `marola-tools prepare-docs` puts this repo at the root, with `README.md` as
 the landing page and `docs/MIPs/` at `6-MIPs/`, and every repo in `mkdocs/repos.yml` at
 `5-Repos/<name>/` (marola-devkit fetched at `flake.lock`'s locked rev), each README its landing and
 its `api-docs` branch under `api-docs/`. No repo has a `docs/index.md`. Links are rewritten for the
@@ -118,10 +126,17 @@ to a tag: its tools on `PATH` (`stack`, `uprd`, `pr-flow`, `issues`, `trailer-fi
 `agents-check`, …), their recipes (`import? '.devkit/devkit.just'`), the git hooks, the reusable
 workflows and the `marola-devkit` plugin (`/marola-devkit:mip` and the other generic skills). Bump
 the flake input, every `@v…`/`devkit-ref` in `.github/workflows/` and the marketplace `ref` in
-`.claude/settings.json` together. The shellHook links this worktree's `.devkit` and points
-`core.hooksPath` at it; a worktree made outside `nix develop` and `just worktree` needs
-`just devkit-link` once. OpenCode does not load Claude Code plugins: the skills are plain
-`SKILL.md` files under `.devkit/plugins/marola-devkit/skills/`.
+`.claude/settings.json` together. The bump PRs that `bump-consumers` opens for a release that is not
+a major merge themselves once they are green (the devkit's `bump-merge`); an agent never hand-merges
+a bump PR that carries `hold` or that `bump-merge` refused. Dependabot's green patch and minor pip
+PRs merge themselves too (`deps-merge.yml`;
+[DEV-FLOW](docs/3-Ways-of-working/DEV-FLOW.md#dependency-prs),
+[CI/CD](docs/3-Ways-of-working/CI-CD.md#the-maintainers-manual-settings)): an agent never
+hand-merges or re-approves a dependency PR that `deps-merge` refused or that carries `hold`, and
+never adds an auto-merge of its own. The shellHook links this worktree's
+`.devkit` and points `core.hooksPath` at it; a worktree made outside `nix develop` and `just
+worktree` needs `just devkit-link` once. OpenCode does not load Claude Code plugins: the skills are
+plain `SKILL.md` files under `.devkit/plugins/marola-devkit/skills/`.
 
 `just context-mips` packs what a browser session needs to draft a MIP from voice notes, and
 `just context-mip MIP-NNNN` packs one MIP for a reviewer outside this project's coding agent.
@@ -184,11 +199,43 @@ it does not replace this rule.
   `Co-Authored-By: Claude <noreply@anthropic.com>`. No session links, no "Generated with" banners,
   no PR-body attribution; `.claude/settings.json` enforces this for Claude Code. Automation commits
   carry them too (`pointer-sync.yml`).
+- **English only in pull requests** (the owner, 3 November 2026). A PR title, a PR description and
+  every commit message are in English, even when the request or a doc is in Portuguese. A doc that
+  this repo keeps in two languages still changes in both files.
 - **The PR workflow is one command.** Write the commit (a body plus `Tested:`), then `just pr`: it
   fills a missing `Tested:` and a task's `Closes #N` (`just trailer-fill`), pushes, and writes the PR
   from the template (`just uprd`, or `stack pr` on a `mip-NNNN/k-*` branch).
 - **One feature, one session.** Start a feature with `/clear` and `/rename` it to the branch name,
   so a session's context holds one PR's work and nothing from the last one.
+
+## Scala 3 tooling (hard rule)
+
+**The umbrella's own code is Scala 3, and only Scala 3: no Python, no Rust** (the owner,
+2026-11-14, #942). Its tooling is one scala-cli project in `tools/` (versions and compiler options
+in `tools/project.scala`), run as `scripts/marola-tools <command>` (`citation`, `mip-graph`,
+`doc-links`, `prepare-docs`, `pointer-sync`, `release`, `reading-time`, …; `--help` lists them).
+It is laid out by bounded context (the owner, 2026-11-14): `tools/src/shared/` is the shared
+kernel (`Sha`, `RepoSlug`, `Conclusion`, `Jq`, `Invocation`, `Proc`, …), and each context
+(`ci`, `docs`, `publishing`, `routing`, `submodules`) has a model file with its domain types and
+pure logic (no IO), adapters that decode gh, git and files into the model, and one command object
+per command, with its munit suite at the same path under `tools/test/`; `scala-cli test tools`
+(compiled with `-Werror`) and `scala-cli fmt --check tools` are its gates. Simplicity,
+composition and FP come first: immutable values, small pure functions composed over `Either` and
+`Option`, no `var` or `return` in logic, IO only at the edge. No magic strings (a name is a constant
+or an enum case), no implicit configuration (env, defaults, cwd and the clock are read once at the
+`@main` edge into a config case class), no private constructors. Direct style on os-lib, upickle
+and mainargs, no effect system.
+Shell stays only for one-line glue (a workflow `run:`, a justfile recipe, the `scripts/marola-tools`
+wrapper). `scripts/docs_redirect_check.js` stays JavaScript: it runs the browser script of
+`mkdocs/overrides/404.html`, which only a JavaScript engine can. No `.py` or `.rs` file, no
+`pyproject.toml`, `Cargo.toml` or `rust-toolchain.toml`, no `pip`, `uv` or `cargo` step in this
+repo's own code or CI.
+
+Two exceptions, both not ours to change here: the vendored `routing` skill
+(`.claude/skills/routing/scripts/route.py`, marola-devkit's, moved by `skills.yml`), and the
+third-party tools CI runs in their own images or actions (mkdocs-material's Docker image, the
+CFF validator, graphify in `nix develop .#lint`). A submodule follows its own `AGENTS.md`
+(marola-ml is a Python repo).
 
 ## Code style
 
@@ -231,6 +278,16 @@ as not run; it is never skipped silently.
   English (the devkit plugin), `humanizar` on Portuguese (ww3-gpu's copy until
   marola-dev/marola-devkit#102 settles a marola one), and marola-site's `ptbr-humanizer` on the
   site's visitor copy.
+- **This repo's READMEs**: `README.md` is in Portuguese and the docs site's landing;
+  `README.en.md` is its English mirror. Both stay short (what marola is, how to run it, this repo,
+  how to cite), with only the DOI, version, CI, tests, Scala, JDK, Scala LOC and reading-time
+  badges (the owner, 2026-11-14); the detail lives on docs.marola.dev. A change to one reaches the
+  other in the same PR.
+- **Every README shows its reading time** (`marola-tools reading-time`, at Brysbaert's 181 words
+  per minute for Portuguese and 238 for English): after editing one, run `just reading-time`;
+  `tools-ci` fails on a stale badge. A figure in a README comes from a source in the repo, never a
+  hand-drawn image: Archify JSON under `docs/archify/` (`just figure`, in pt-BR and en, checked by
+  `just figure-check`) or the code graph (`just graphify-figure`).
 - **Formal technical English**: the Writing Skills plugin's `asd-ste100` (ASD Simplified Technical
   English) for procedures and reference pages, `google-dev-docs` for developer docs,
   `plain-language` for public copy. Its character voices (`yoda`, `shrek`, …) are never used.

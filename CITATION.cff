@@ -1,4 +1,4 @@
-# Generated from .zenodo.json by scripts/citation.py; edit that file, then `just citation`.
+# Generated from .zenodo.json by scripts/marola-tools citation; edit that file, then `just citation`.
 cff-version: 1.2.0
 message: "If you use marola, please cite it using the metadata below."
 type: software
@@ -36,9 +36,6 @@ authors:
   - family-names: "Soares da Silva Junior"
     given-names: "Rob Kler"
     orcid: "https://orcid.org/0009-0003-3102-4996"
-  - family-names: "Oliveira"
-    given-names: "Elisa"
-    orcid: "https://orcid.org/0009-0002-9844-7865"
   - family-names: "Almeida"
     given-names: "Leonardo Ramos"
     orcid: "https://orcid.org/0009-0004-8570-4601"
@@ -52,7 +49,7 @@ identifiers:
   - type: doi
     value: 10.5281/zenodo.23224155
     description: Concept DOI, resolves to the latest release
-license: MIT
+license: CC-BY-4.0
 keywords:
   - "ocean"
   - "coastal oceanography"
